@@ -1075,6 +1075,7 @@ const ACCOUNTS = [
         name: "좋아한다면, 울려줘!", unread: true,
         // from: "them" 상대 / "me" 나
         msgs: [
+          { from: "them", text: "💌하고 싶은 이야기를 문자로 남겨 보세요.", time: "" },
           { from: "them", text: "💌오늘 좋알람 님에게 도착한 메시지가 있어요!", time: "오후 4:30" },
           { from: "them", text: "안녕, 내일 데이트하러 갈까?", time: "오후 4:30" }
         ]
@@ -1130,13 +1131,27 @@ function fitPhone() {
 }
 
 /* 입력 중: 화면 크기는 그대로 두고, 입력칸이 키보드 위에 오도록 화면을 위로 밀기 (위쪽은 잘림) */
+/* 입력 중(키보드가 올라옴): 실제 폰처럼 화면 높이만 키보드 위까지로 줄임
+   - 글자 크기는 그대로, 위쪽 제목·대화·입력칸이 모두 보이게 */
 function keepInputVisible() {
-  const vv = window.visualViewport;
-  if (!isTyping()) { if (phoneShift) { phoneShift = 0; applyPhoneTransform(); } return; }
-  const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-  const r = document.activeElement.getBoundingClientRect();
-  const need = r.bottom + 12 - visibleBottom;   // 입력칸 아래 여유 12px
-  if (need > 0) { phoneShift -= need; applyPhoneTransform(); }
+  const ph = document.getElementById("phone"), vv = window.visualViewport;
+  if (!isTyping()) {
+    if (phoneShift || ph.style.height) { phoneShift = 0; ph.style.height = ""; applyPhoneTransform(); }
+    return;
+  }
+  const top = vv ? vv.offsetTop : 0, vh = vv ? vv.height : window.innerHeight, ih = window.innerHeight;
+  const fullV = PHONE_H * phoneScale;
+  const t0 = ih / 2 - fullV / 2;
+  if (t0 >= top - 1 && t0 + fullV <= top + vh + 1) {   // 키보드에 안 가려지면 그대로
+    if (phoneShift || ph.style.height) { phoneShift = 0; ph.style.height = ""; applyPhoneTransform(); }
+    return;
+  }
+  const newH = Math.min(PHONE_H, vh / phoneScale), hv = newH * phoneScale;
+  ph.style.height = newH + "px";
+  phoneShift = (top + vh - hv) - (ih / 2 - hv / 2);
+  applyPhoneTransform();
+  const cb = document.getElementById("chatBody");
+  if (cb && cb.offsetParent) cb.scrollTop = cb.scrollHeight;
 }
 fitPhone();
 window.addEventListener("resize", fitPhone);
@@ -1146,7 +1161,7 @@ if (window.visualViewport) {
 }
 document.addEventListener("focusin", () => setTimeout(keepInputVisible, 300));
 document.addEventListener("focusout", () => setTimeout(() => {
-  if (!isTyping()) { phoneShift = 0; window.scrollTo(0, 0); fitPhone(); }
+  if (!isTyping()) { phoneShift = 0; document.getElementById("phone").style.height = ""; window.scrollTo(0, 0); fitPhone(); }
 }, 100));
 
 /* ==================================================
@@ -1227,6 +1242,7 @@ function api(body) {
       return d;
     });
 }
+const WELCOME_MSG = "💌하고 싶은 이야기를 문자로 남겨 보세요.";
 function seenKey(u) { return "joalarm_seen_" + u._remote.id; }
 function getSeen(u) { try { return +localStorage.getItem(seenKey(u)) || 0; } catch (e) { return 0; } }
 function setSeen(u, n) { try { localStorage.setItem(seenKey(u), n); } catch (e) {} }
@@ -1249,9 +1265,11 @@ function mergeRemote(u, d) {
     logs: d.logs || [],
     pickOpen: d.pickOpen, pickWindow: d.pickWindow, unlimited: d.unlimited
   };
-  const th = d.messages;
-  u._thread = { name: th.name, msgs: th.msgs, received: th.received, unread: th.received > getSeen(u) };
-  u.messages = th.msgs.length ? [u._thread] : [];
+  // 모든 폰에 들어가 있는 기본 문자 + 서버에서 받은 문자
+  const th = d.messages, received = th.received + 1;
+  const msgs = [{ from: "them", text: WELCOME_MSG, time: "" }].concat(th.msgs);
+  u._thread = { name: th.name, msgs: msgs, received: received, unread: received > getSeen(u) };
+  u.messages = [u._thread];
   u._sentToday = d.sentToday;
   return u;
 }
