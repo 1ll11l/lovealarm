@@ -1217,8 +1217,15 @@ function tryUnlock() {
    ================================================== */
 function api(body) {
   return fetch(API_URL, { method: "POST", body: JSON.stringify(body) })
-    .then(r => r.json())
-    .then(d => { if (!d.ok) throw new Error(d.error || "오류가 났어요"); return d; });
+    .catch(() => { throw new Error("서버에 연결할 수 없어요 (배포 권한 확인)"); })
+    .then(r => r.text())
+    .then(t => {
+      let d;
+      try { d = JSON.parse(t); }
+      catch (e) { throw new Error(/doPost|doGet/.test(t) ? "서버 코드가 배포되지 않았어요 (새 버전 배포)" : /accounts\.google|로그인|Sign in/i.test(t) ? "서버가 로그인을 요구해요 (액세스: 모든 사용자)" : "서버 응답이 올바르지 않아요"); }
+      if (!d.ok) throw new Error(d.error || "오류가 났어요");
+      return d;
+    });
 }
 function seenKey(u) { return "joalarm_seen_" + u._remote.id; }
 function getSeen(u) { try { return +localStorage.getItem(seenKey(u)) || 0; } catch (e) { return 0; } }
