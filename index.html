@@ -993,7 +993,7 @@ const ACCOUNTS = [
     homeApps: ["좋알람"],            // 바탕화면에 놓을 앱
     trailer: "trailer.mp4",          // 위키 예고편 영상 파일 (비우면 "예고편 준비 중")
     trailerThumb: "trailer_thumb.jpg",
-    videoBgm: { youtube: "eZCOApoQ6Wk", volume: 15 }, // 영상 재생 중 작게 깔리는 노래 (볼륨 0~100)
+    videoBgm: { youtube: "eZCOApoQ6Wk", volume: 30 }, // 영상 재생 중 작게 깔리는 노래 (볼륨 0~100)
 
     // ---- 좋알람 앱 ----
     loveAlarm: {
@@ -1269,7 +1269,7 @@ function bgmPlay(video) {
   if (playing) setPlaying(false);            // 노래 위젯이 재생 중이면 멈춤
   try {
     if (!bgmOn && yt.getVideoData().video_id !== b.youtube) yt.loadVideoById(b.youtube);
-    yt.setVolume(b.volume ?? 15);
+    yt.setVolume(b.volume ?? 30);
     yt.seekTo(video.currentTime, true);
     yt.playVideo();
     bgmOn = true;
