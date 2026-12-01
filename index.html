@@ -394,6 +394,17 @@ body.dark-status .statusbar { color: #111; }
 .bubble.me   { align-self: flex-end; background: var(--theme); color: #fff; }
 .chat-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 30px; }
 .chat-bar .plus { width: 32px; height: 32px; border-radius: 50%; background: #f1eded; color: #999; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.msg-compose { display: none; width: 36px; height: 36px; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; }
+.msg-compose svg { width: 24px; height: 24px; fill: var(--theme); }
+body.remote .msg-compose { display: flex; }
+.chat-input { display: none; flex: 1; min-width: 0; height: 36px; border-radius: 18px; border: 1px solid #e3dada; padding: 0 14px; font: 16px inherit; font-family: inherit; outline: none; }
+.chat-input:focus { border-color: var(--theme); }
+.chat-send { display: none; flex: none; width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--theme); cursor: pointer; align-items: center; justify-content: center; }
+.chat-send svg { width: 20px; height: 20px; fill: #fff; }
+.chat-send:disabled { opacity: .5; }
+.chat-bar.live .chat-input { display: block; }
+.chat-bar.live .chat-send { display: flex; }
+.chat-bar.live .field { display: none; }
 .chat-bar .field { flex: 1; height: 34px; border-radius: 17px; border: 1px solid #e3dada; color: #bbb; font-size: 15px; display: flex; align-items: center; padding: 0 12px; }
 
 /* ==================================================
@@ -517,7 +528,10 @@ body.dark-status .statusbar { color: #111; }
 }
 .pf-badge svg { width: 14px; height: 12px; fill: #e06666; }
 .pf-item.picked .pf-badge { display: flex; }
-.pf-hint { text-align: center; font-size: 12px; color: #a54444; padding-bottom: 30px; }
+.pf-hint { text-align: center; font-size: 12px; color: #a54444; padding: 0 20px 30px; }
+.pf-grid.selectable .pf-item { cursor: pointer; }
+.pf-grid.selectable .pf-item:active .pf-photo { transform: scale(.94); }
+.pf-item.pending { opacity: .55; }
 
 .log-empty { margin-top: 160px; text-align: center; font-size: 15px; opacity: .75; }
 .log-list { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 40px; }
@@ -791,7 +805,8 @@ body.dark-status .statusbar { color: #111; }
        ================================================== -->
   <div class="screen app-screen" id="msgApp">
     <div class="app-view active" id="mvList">
-      <div class="big-title">메시지</div>
+      <div class="big-title" style="display:flex;justify-content:space-between;align-items:center">메시지
+        <span class="msg-compose" id="msgCompose" aria-label="새 메시지"><svg viewBox="0 0 24 24"><path d="M4 17.3V20h2.7l8-8-2.7-2.7zM18.7 8 16 5.3l1.6-1.6a1 1 0 0 1 1.4 0l1.3 1.3a1 1 0 0 1 0 1.4z"/></svg></span></div>
       <div class="search-box"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>검색</div>
       <div id="msgList"></div>
     </div>
@@ -803,7 +818,9 @@ body.dark-status .statusbar { color: #111; }
         <div></div>
       </div>
       <div class="chat-body" id="chatBody"></div>
-      <div class="chat-bar"><div class="plus">+</div><div class="field">문자 메시지</div></div>
+      <div class="chat-bar"><div class="plus">+</div><div class="field" id="chatFake">문자 메시지</div>
+        <input class="chat-input" id="chatInput" type="text" placeholder="[닉네임/문자내용]" autocomplete="off">
+        <button class="chat-send" id="chatSend" aria-label="보내기"><svg viewBox="0 0 24 24"><path d="M12 4l7 7-1.4 1.4L13 7.8V20h-2V7.8l-4.6 4.6L5 11z"/></svg></button></div>
     </div>
   </div>
 
@@ -882,6 +899,7 @@ body.dark-status .statusbar { color: #111; }
         </div>
       </div>
       <div class="pf-grid" id="pfGrid"></div>
+      <div class="pf-hint" id="pfHint"></div>
           </div>
 
     <!-- 로그 화면 -->
@@ -996,6 +1014,12 @@ body.dark-status .statusbar { color: #111; }
    - battery: 배터리 잔량(%)
    - wallpaper: 홈화면 배경 (색상 "#000000" 또는 그라데이션, 비우면 기본 배경)
    ================================================== */
+/* ==================================================
+   서버 주소 (구글 Apps Script 웹 앱 URL)
+   - 러너 코드는 여기 없이 구글 시트에만 있음
+   ================================================== */
+const API_URL = "";
+
 const ACCOUNTS = [
   {
     name: "좋알람",                 // 테스트 페이지
@@ -1159,20 +1183,78 @@ function tryUnlock() {
 
   if (!code) { fail("코드를 입력하세요"); return; }
 
-  const user = ACCOUNTS.find(a => a.code === code);
-  if (!user) {
-    fail("코드가 일치하지 않습니다");
-    inputCode.value = "";
+  const user = ACCOUNTS.find(a => a.code.toUpperCase() === code.toUpperCase());
+  if (user) {
+    // 성공 → 최적화 로딩 → 홈화면
+    currentUser = user;
+    lockError.textContent = "";
+    inputCode.blur();
+    applyUser(user);
+    showScreen("loading");
+    setTimeout(() => showScreen("home"), 1800);
     return;
   }
+  if (!API_URL) { fail("코드가 일치하지 않습니다"); inputCode.value = ""; return; }
 
-  // 성공 → 최적화 로딩 → 홈화면
-  currentUser = user;
+  // 러너 코드: 서버에서 확인
   lockError.textContent = "";
   inputCode.blur();
-  applyUser(user);
   showScreen("loading");
-  setTimeout(() => showScreen("home"), 1800);
+  const t0 = Date.now();
+  api({ action: "login", code: code }).then(d => {
+    currentUser = buildRemoteUser(d, code);
+    applyUser(currentUser);
+    setTimeout(() => showScreen("home"), Math.max(0, 1200 - (Date.now() - t0)));
+  }).catch(err => {
+    showScreen("lock");
+    fail(err.message || "연결할 수 없어요. 잠시 후 다시 시도하세요");
+    inputCode.value = "";
+  });
+}
+
+/* ==================================================
+   서버 통신 (러너 계정)
+   ================================================== */
+function api(body) {
+  return fetch(API_URL, { method: "POST", body: JSON.stringify(body) })
+    .then(r => r.json())
+    .then(d => { if (!d.ok) throw new Error(d.error || "오류가 났어요"); return d; });
+}
+function seenKey(u) { return "joalarm_seen_" + u._remote.id; }
+function getSeen(u) { try { return +localStorage.getItem(seenKey(u)) || 0; } catch (e) { return 0; } }
+function setSeen(u, n) { try { localStorage.setItem(seenKey(u), n); } catch (e) {} }
+
+// 서버 응답 → 계정 데이터 (기본 틀은 L0V34 계정을 복사해서 씀)
+function buildRemoteUser(d, code) {
+  const u = JSON.parse(JSON.stringify(ACCOUNTS[0]));
+  u.code = ""; u.calls = []; u.messages = [];
+  u._remote = { code: code, id: d.me.id };
+  return mergeRemote(u, d);
+}
+function mergeRemote(u, d) {
+  u.name = d.me.name;
+  u.loveAlarm = {
+    hearts: d.hearts, near: d.near, countdown: d.countdown || "--:--",
+    me: { name: d.me.name, img: "" },
+    people: d.people.map(p => ({ id: p.id, name: p.name, img: "" })),
+    pickedId: d.pick || "",
+    picked: (d.people.find(p => p.id === d.pick) || {}).name || "",
+    logs: d.logs || [],
+    pickOpen: d.pickOpen, pickWindow: d.pickWindow, unlimited: d.unlimited
+  };
+  const th = d.messages;
+  u._thread = { name: th.name, msgs: th.msgs, received: th.received, unread: th.received > getSeen(u) };
+  u.messages = th.msgs.length ? [u._thread] : [];
+  u._sentToday = d.sentToday;
+  return u;
+}
+function refreshRemote(after) {
+  if (!currentUser || !currentUser._remote) return;
+  const u = currentUser;
+  api({ action: "login", code: u._remote.code }).then(d => {
+    if (currentUser !== u) return;
+    mergeRemote(u, d); if (after) after();
+  }).catch(() => {});
 }
 
 function fail(msg) {
@@ -1189,6 +1271,8 @@ inputCode.addEventListener("keydown", e => { if (e.key === "Enter") tryUnlock();
    계정별 설정 적용 (배터리 / 배경)
    ================================================== */
 function applyUser(user) {
+  document.body.classList.toggle("remote", !!user._remote);
+  document.getElementById("chatInput").value = "";
   document.getElementById("batteryFill").style.width = user.battery + "%";
   document.getElementById("home").style.background = user.wallpaper || "";
 
@@ -1334,10 +1418,8 @@ function launchApp(name) {
   showScreen(id);
   document.body.classList.toggle("dark-status", LIGHT_APPS.includes(id));
   if (id === "loveApp") {
-    const L = currentUser.loveAlarm || {};
-    document.getElementById("loveHearts").textContent = L.hearts || 0;
-    document.getElementById("loveNear").textContent = (L.near || 0) + "명";
-    document.getElementById("loveCd").textContent = L.countdown || "-";
+    drawLoveMain();
+    refreshRemote(() => { if (openApp === "loveApp") { drawLoveMain(); if (document.getElementById("loveProfile").classList.contains("on")) renderProfiles(); if (document.getElementById("loveLog").classList.contains("on")) renderLogs(); } });
   }
   if (id === "loveApp") loveSub(null);
   if (id === "webApp") {
@@ -1351,8 +1433,17 @@ function launchApp(name) {
     document.getElementById("wkDate").textContent = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
   if (id === "phoneApp") { renderCalls(); renderContacts(); phoneTab("pvCalls"); }
-  if (id === "msgApp") { renderMessages(); msgView("mvList"); }
+  if (id === "msgApp") {
+    renderMessages(); msgView("mvList");
+    refreshRemote(() => { if (openApp === "msgApp" && document.getElementById("mvList").classList.contains("active")) renderMessages(); });
+  }
   if (id === "ytApp") { renderVideos(); ytShowFeed(); fillVideoInfo(); }
+}
+function drawLoveMain() {
+  const L = currentUser.loveAlarm || {};
+  document.getElementById("loveHearts").textContent = L.hearts || 0;
+  document.getElementById("loveNear").textContent = (L.near || 0) + "명";
+  document.getElementById("loveCd").textContent = L.countdown || "--:--";
 }
 function closeApp() {
   if (openApp === "ytApp") ytStop();
@@ -1478,7 +1569,8 @@ document.getElementById("dCall").addEventListener("click", () => startCall(detai
 document.getElementById("dNum").addEventListener("click", () => startCall(detailContact.number));
 document.getElementById("dMsg").addEventListener("click", () => {
   launchApp("문자");
-  const t = (currentUser.messages || []).find(x => x.name === detailContact.name);
+  const t = (currentUser.messages || []).find(x => x.name === detailContact.name) ||
+            (currentUser._thread && currentUser._thread.name === detailContact.name ? currentUser._thread : null);
   if (t) openChat(t);
 });
 
@@ -1608,8 +1700,15 @@ function renderProfiles() {
   mp.textContent = me.img ? "" : (me.name || "?")[0];
   document.getElementById("pfMeName").textContent = me.name;
   document.getElementById("pfPick").innerHTML = L.picked ? PIX_HEART + esc(L.picked) + " 선택됨" : "";
+  const isPicked = p => L.pickedId ? p.id === L.pickedId : L.picked === p.name;
+  const remote = !!currentUser._remote;
+  document.getElementById("pfGrid").classList.toggle("selectable", remote && !!L.pickOpen);
+  document.getElementById("pfHint").textContent = !remote ? "" :
+    (L.unlimited ? "테스트 계정 · 언제든 선택할 수 있어요" :
+     L.pickOpen ? "선택 가능 시간이에요 (" + L.pickWindow + ") · 마감 전까지 바꿀 수 있어요" :
+     "선택 가능 시간: 매일 " + L.pickWindow);
   document.getElementById("pfGrid").innerHTML = (L.people || []).map(p =>
-    '<div class="pf-item' + (L.picked === p.name ? " picked" : "") + '" data-name="' + esc(p.name) + '">' +
+    '<div class="pf-item' + (isPicked(p) ? " picked" : "") + '" data-name="' + esc(p.name) + '" data-id="' + esc(p.id || "") + '">' +
     '<div class="pf-photo"' + photoStyle(p.img) + '>' + (p.img ? "" : esc(p.name[0])) +
     '<span class="pf-badge">' + PIX_HEART + '</span></div><span>' + esc(p.name) + '</span></div>').join("");
 }
@@ -1622,6 +1721,19 @@ function renderLogs() {
     '<div class="log-stat">누적 하트<b>' + PIX_HEART + esc(l.hearts) + '개</b></div></div></div>').join("")
     : '<div class="log-empty">아직 기록이 없습니다</div>';
 }
+// 러너 계정: 프로필 눌러서 선택 (서버가 시간 확인)
+let picking = false;
+document.getElementById("pfGrid").addEventListener("click", e => {
+  const it = e.target.closest(".pf-item"); if (!it || !currentUser._remote || picking) return;
+  const L = currentUser.loveAlarm;
+  if (!L.pickOpen) { toast("선택 가능 시간: 매일 " + L.pickWindow); return; }
+  if (it.dataset.id === L.pickedId) return;
+  picking = true; it.classList.add("pending");
+  api({ action: "select", code: currentUser._remote.code, target: it.dataset.id })
+    .then(d => { mergeRemote(currentUser, d); renderProfiles(); toast(it.dataset.name + " 님을 선택했어요"); })
+    .catch(err => { toast(err.message); refreshRemote(renderProfiles); })
+    .finally(() => { picking = false; it.classList.remove("pending"); });
+});
 document.getElementById("loveProfileBtn").addEventListener("click", () => loveSub("loveProfile"));
 document.getElementById("loveLogBtn").addEventListener("click", () => loveSub("loveLog"));
 document.querySelectorAll("#loveApp [data-close]").forEach(b => b.addEventListener("click", () => loveSub(null)));
@@ -1645,6 +1757,9 @@ function msgView(v) {
 }
 function openChat(t) {
   t.unread = false; // 읽음 처리
+  const live = !!currentUser._remote && t === currentUser._thread;
+  document.querySelector("#mvChat .chat-bar").classList.toggle("live", live);
+  if (live) setSeen(currentUser, t.received);
   document.getElementById("chatAvatar").textContent = t.name[0];
   document.getElementById("chatName").textContent = t.name;
   let html = "", lastTime = "";
@@ -1660,6 +1775,22 @@ function openChat(t) {
 document.getElementById("msgList").addEventListener("click", e => {
   const r = e.target.closest(".row[data-i]"); if (r) openChat(currentUser.messages[+r.dataset.i]);
 });
+// 러너 계정: 좋아한다면, 울려줘! 에게 [닉네임/문자내용] 보내기 (하루 한 번)
+document.getElementById("msgCompose").addEventListener("click", () => openChat(currentUser._thread));
+let sending = false;
+function sendMsg() {
+  const inp = document.getElementById("chatInput"), text = inp.value.trim();
+  if (!text || sending || !currentUser._remote) return;
+  if (!/^\[[^\/\]]+\/[\s\S]+\]$/.test(text)) { toast("[닉네임/문자내용] 형식으로 보내 주세요"); return; }
+  if (currentUser._sentToday && !currentUser.loveAlarm.unlimited) { toast("문자는 하루에 한 번만 보낼 수 있어요"); return; }
+  sending = true; document.getElementById("chatSend").disabled = true;
+  api({ action: "send", code: currentUser._remote.code, text: text })
+    .then(d => { mergeRemote(currentUser, d); inp.value = ""; inp.blur(); openChat(currentUser._thread); toast("문자를 보냈어요"); })
+    .catch(err => toast(err.message))
+    .finally(() => { sending = false; document.getElementById("chatSend").disabled = false; });
+}
+document.getElementById("chatSend").addEventListener("click", sendMsg);
+document.getElementById("chatInput").addEventListener("keydown", e => { if (e.key === "Enter") sendMsg(); });
 document.getElementById("chatBack").addEventListener("click", () => { renderMessages(); msgView("mvList"); });
 
 /* ==================================================
