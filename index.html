@@ -542,6 +542,7 @@ body.remote .msg-compose { display: flex; }
 }
 .log-title { font-size: 13px; opacity: .8; }
 .log-label { font-size: 18px; font-weight: 800; margin-top: 4px; }
+.log-detail { font-size: 15px; margin-top: 6px; opacity: .92; }
 .log-stats { display: flex; gap: 8px; margin-top: 10px; }
 .log-stat {
   flex: 1; border-radius: 12px; background: rgba(0,0,0,.22); padding: 8px 10px;
@@ -1041,7 +1042,7 @@ const ACCOUNTS = [
 
     // ---- 좋알람 앱 ----
     loveAlarm: {
-      hearts: 10,                    // 누적 하트
+      hearts: 9,                     // 누적 하트
       near: 1,                       // 반경 10m 안 사람 수
       me: { name: "좋알람", img: "" }, // 내 프로필 (img: 사진 주소, 비우면 회색 동그라미)
       people: [                      // 아래 프로필 목록
@@ -1051,8 +1052,11 @@ const ACCOUNTS = [
       picked: "러너A",               // 선택된 사람 이름 (비우면 선택 없음)
       countdown: "오후 12:36",       // 오늘의 좋알람 카운트다운 타임
       logs: [                        // 로그 (위에서부터 순서대로 표시)
-        { title: "좋아한다면 울리는 촬영 0일차", label: "좋알람 타임",     people: 10, hearts: 10 },
-        { title: "좋아한다면 울리는 촬영 0일차", label: "좋알람 카운트다운", people: 1,  hearts: 10 }
+        // label: 큰 글씨 / detail: 아래 설명 줄 / people·hearts: 있으면 숫자 칸 표시
+        { title: "좋아한다면, 울려줘! 촬영 0일차", label: "좋알람 타임",     people: 10, hearts: 10 },
+        { title: "좋아한다면, 울려줘! 촬영 0일차", label: "좋알람 카운트다운", people: 1,  hearts: 10 },
+        { title: "좋아한다면, 울려줘! 촬영 0일차", label: "행상인 방문", detail: "구매 - 수갑 카드", hearts: 9 },
+        { title: "좋아한다면, 울려줘! 촬영 0일차", label: "수갑 카드가 사용되었습니다." }
       ]
     },
 
@@ -1742,8 +1746,11 @@ function renderLogs() {
   document.getElementById("logList").innerHTML = logs.length ? logs.map(l =>
     '<div class="log-card"><div class="log-title">' + esc(l.title) + '</div>' +
     '<div class="log-label">' + esc(l.label) + '</div>' +
-    '<div class="log-stats"><div class="log-stat">인원<b>' + esc(l.people) + '명</b></div>' +
-    '<div class="log-stat">누적 하트<b>' + PIX_HEART + esc(l.hearts) + '개</b></div></div></div>').join("")
+    (l.detail ? '<div class="log-detail">' + esc(l.detail) + '</div>' : '') +
+    (l.people != null || l.hearts != null ? '<div class="log-stats">' +
+      (l.people != null && l.people !== "" ? '<div class="log-stat">인원<b>' + esc(l.people) + '명</b></div>' : '') +
+      (l.hearts != null && l.hearts !== "" ? '<div class="log-stat">누적 하트<b>' + PIX_HEART + esc(l.hearts) + '개</b></div>' : '') +
+    '</div>' : '') + '</div>').join("")
     : '<div class="log-empty">아직 기록이 없습니다</div>';
 }
 // 러너 계정: 프로필 눌러서 선택 (서버가 시간 확인)
