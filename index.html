@@ -1061,7 +1061,10 @@ const ACCOUNTS = [
     // file: 영상 파일 / id: 유튜브 영상 ID (둘 중 하나)
     videos: [
       { file: "trailer.mp4", thumb: "trailer_thumb.jpg", title: "<좋아한다면, 울려줘!> 공식 예고편",
-        channel: "좋아한다면, 울려줘!", views: "", ago: "", duration: "1:04" }
+        channel: "좋아한다면, 울려줘!", views: "", ago: "", duration: "1:04" },
+      { id: "is-o4vYuUi4", title: "[좋아하면 울리는 짝!짝!짝!/티저] 하트 수집을 위한 짜릿한 심리 게임 | 판타지 연애 게임 | 웨이브 오리지널",
+        channel: "wavve 웨이브", views: "", ago: "", duration: "" },
+      { id: "xCNRw9jnn74", title: "", channel: "", views: "", ago: "", duration: "" }   // 제목·채널 비우면 자동으로 불러옴
     ]
   },
   // 새 계정은 위 블록을 복사해서 code와 바꿀 부분만 수정
@@ -1349,7 +1352,7 @@ function launchApp(name) {
   }
   if (id === "phoneApp") { renderCalls(); renderContacts(); phoneTab("pvCalls"); }
   if (id === "msgApp") { renderMessages(); msgView("mvList"); }
-  if (id === "ytApp") { renderVideos(); ytShowFeed(); }
+  if (id === "ytApp") { renderVideos(); ytShowFeed(); fillVideoInfo(); }
 }
 function closeApp() {
   if (openApp === "ytApp") ytStop();
@@ -1677,7 +1680,7 @@ function renderVideos() {
     '<div class="yt-card" data-i="' + i + '">' +
     '<div class="yt-thumb" style="background-image:url(\'' + esc(v.file ? (v.thumb || "") : "https://img.youtube.com/vi/" + v.id + "/hqdefault.jpg") + '\')">' +
     (v.duration ? '<span class="yt-dur">' + esc(v.duration) + '</span>' : '') + '</div>' +
-    '<div class="yt-meta">' + avatar(v.channel) + '<div><div class="yt-title">' + esc(v.title) + '</div>' +
+    '<div class="yt-meta">' + avatar(v.channel) + '<div><div class="yt-title">' + esc(v.title || "동영상") + '</div>' +
     '<div class="yt-sub">' + [v.channel, v.views, v.ago].filter(Boolean).map(esc).join(" · ") + '</div></div></div></div>').join("");
 }
 document.getElementById("ytList").addEventListener("click", e => {
@@ -1693,12 +1696,23 @@ document.getElementById("ytList").addEventListener("click", e => {
     fr.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.id) +
       '?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
   }
-  document.getElementById("ytWTitle").textContent = v.title;
+  document.getElementById("ytWTitle").textContent = v.title || "동영상";
   document.getElementById("ytWSub").textContent = [v.views, v.ago].filter(Boolean).join(" · ");
-  document.getElementById("ytWAvatar").textContent = (v.channel || "?")[0];
+  document.getElementById("ytWAvatar").textContent = (v.channel || "▶")[0];
   document.getElementById("ytWChannel").textContent = v.channel || "";
   document.querySelectorAll("#ytApp .app-view").forEach(x => x.classList.toggle("active", x.id === "ytWatch"));
 });
+// 제목이 비어 있는 유튜브 영상은 제목·채널을 자동으로 불러옴
+function fillVideoInfo() {
+  (currentUser.videos || []).forEach((v, i) => {
+    if (!v.id || v.title || v._loading) return;
+    v._loading = true;
+    fetch("https://noembed.com/embed?url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + v.id))
+      .then(r => r.json())
+      .then(d => { if (d.title) { v.title = d.title; v.channel = v.channel || d.author_name || ""; if (openApp === "ytApp") renderVideos(); } })
+      .catch(() => {});
+  });
+}
 function ytStop() { bgmStop(); document.getElementById("ytFrame").innerHTML = ""; }
 function ytShowFeed() {
   ytStop();
