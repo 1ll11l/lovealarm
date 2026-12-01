@@ -466,6 +466,8 @@ body.dark-status .statusbar { color: #111; }
   background: rgba(255,255,255,.92); box-shadow: 0 0 40px rgba(255,255,255,.45);
   display: flex; align-items: center; justify-content: center;
 }
+.love-core { cursor: pointer; transition: transform .12s; }
+.love-core.tapped { transform: scale(.9); }
 .love-core svg { width: 46px; height: 40px; fill: #e06666; animation: beat 1.2s ease-in-out infinite; }
 @keyframes beat { 0%,100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
 .love-msg { margin-top: 48px; text-align: center; font-size: 15px; line-height: 1.6; opacity: .92; padding: 0 30px; }
@@ -605,6 +607,11 @@ body.dark-status .statusbar { color: #111; }
 .wk-video { width: 100%; aspect-ratio: 16/9; background: #2a1414; border: 1px solid #f0caca; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; color: rgba(255,255,255,.75); font-size: 13px; }
 .wk-video svg { width: 46px; height: 46px; fill: #e06666; }
 .wk-video iframe, .wk-video video { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+.wk-eps { display: flex; flex-direction: column; gap: 10px; }
+.wk-ep { border: 1px solid #f0caca; border-left: 4px solid #e06666; border-radius: 4px; background: #fffafa; padding: 12px 14px; }
+.wk-ep-h { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; }
+.wk-ep-h span { flex: none; background: #e06666; color: #fff; font-size: 12px; font-weight: 800; padding: 2px 7px; border-radius: 4px; }
+.wk-ep p { margin-top: 6px; font-size: 14px; line-height: 1.7; color: #444; }
 .wk-todo { font-size: 14px; color: #aaa; padding: 6px 0; }
 .wk-foot { margin-top: 40px; padding-top: 14px; border-top: 1px solid #eee; font-size: 11px; color: #aaa; text-align: center; }
 
@@ -953,7 +960,20 @@ body.dark-status .statusbar { color: #111; }
 
         <!-- 4. 에피소드 목록 -->
         <h2 class="wk-h2" id="wk4"><b>4.</b>에피소드 목록</h2>
-        <div class="wk-todo">추가 예정</div>
+        <div class="wk-eps">
+          <div class="wk-ep">
+            <div class="wk-ep-h"><span>EP0</span>앱, 설치하시겠습니까?</div>
+            <p>대망의 첫 촬영! 출연자들은 스튜디오에서 서로를 만난다. 첫 만남 후, 거짓말탐지기를 통해 출연자들은 자신의 마음이 처음 울린 상대를 확인하게 되고 곧 좋알람 호텔로 입소하는데...</p>
+          </div>
+          <div class="wk-ep">
+            <div class="wk-ep-h"><span>EP1</span>행상인이 찾아왔다</div>
+            <p>평화로운 좋알람 호텔에 찾아온 행상인! 그는 출연자들에게 하트 수를 늘릴 수 있는 게임 플레이와 아이템 구매를 제안하는데...</p>
+          </div>
+          <div class="wk-ep">
+            <div class="wk-ep-h"><span>EP2</span>첫 데이트는 너무 어려워</div>
+            <p>드디어 시작된 첫 데이트. 출연자들은 좋알람 호텔 입소 후 처음으로 함께 밖에 나가고, 서로를 알아가는 시간을 가지게 되는데...</p>
+          </div>
+        </div>
 
         <div class="wk-foot">좋알람 위키</div>
       </div>
@@ -1005,7 +1025,7 @@ const ACCOUNTS = [
         { name: "러너B", img: "" }
       ],
       picked: "러너A",               // 선택된 사람 이름 (비우면 선택 없음)
-      countdown: "오전 10:36",       // 오늘의 좋알람 카운트다운 타임
+      countdown: "오후 12:36",       // 오늘의 좋알람 카운트다운 타임
       logs: [                        // 로그 (위에서부터 순서대로 표시)
         { title: "좋아한다면 울리는 촬영 0일차", label: "좋알람 타임",     people: 10, hearts: 10 },
         { title: "좋아한다면 울리는 촬영 0일차", label: "좋알람 카운트다운", people: 1,  hearts: 10 }
@@ -1490,6 +1510,7 @@ document.getElementById("dialCall").addEventListener("click", () => {
    ================================================== */
 let callTimers = [];
 function startCall(number) {
+  audio(); // 효과음 재생 준비 (누른 순간에 열어 둬야 폰에서 소리가 남)
   const c = contactByNumber(number);
   let name, lines;
   if (c) {
@@ -1522,6 +1543,11 @@ function startCall(number) {
     }, t));
     t += 2200;
   });
+  // "삐 소리 후" 안내가 끝나면 짧게 삐
+  if (lines.some(l => l.includes("삐 소리 후"))) {
+    callTimers.push(setTimeout(playBeep, t - 200));
+    t += 700;
+  }
   callTimers.push(setTimeout(() => { status.textContent = "통화 종료"; line.classList.remove("show"); }, t));
   callTimers.push(setTimeout(endCall, t + 1000));
 }
@@ -1531,6 +1557,35 @@ function endCall() {
   if (openApp === "phoneApp") renderCalls();
 }
 document.getElementById("endCall").addEventListener("click", endCall);
+
+/* ==================================================
+   효과음 (Web Audio로 직접 만든 소리)
+   ================================================== */
+let AC = null;
+function audio() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { AC = null; }
+  return AC;
+}
+function beepTone(freq, start, dur, vol, type) {
+  const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + start;
+  o.type = type || "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function playDingDong() {          // 띵동
+  beepTone(1318.5, 0, 0.9, 0.35); beepTone(2637, 0, 0.5, 0.08);
+  beepTone(1046.5, 0.32, 1.2, 0.35); beepTone(2093, 0.32, 0.6, 0.08);
+}
+function playBeep() { beepTone(1000, 0, 0.45, 0.25, "sine"); }   // 음성사서함 삐
+
+// 좋알람 하트 누르면 띵동
+document.querySelector("#loveApp .love-core").addEventListener("click", e => {
+  const c = e.currentTarget; playDingDong();
+  c.classList.add("tapped"); setTimeout(() => c.classList.remove("tapped"), 140);
+});
 
 /* ==================================================
    좋알람 - 프로필 / 로그
